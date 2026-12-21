@@ -104,6 +104,16 @@ jobs:
               git add $channel.json
             fi
           done;
+
+          # The AppArmor profiles carry no JetHome changes: take them from upstream as is.
+          # cp follows the upstream apparmor.txt symlink: jh-version.yml uploads regular files only.
+          for profile in apparmor.txt apparmor_stable.txt apparmor_beta.txt apparmor_dev.txt; do
+            if [ -f "../version-upstream/${profile}" ]; then
+              cp "../version-upstream/${profile}" "${profile}"
+              git add "${profile}"
+            fi
+          done
+
           FILES="$(git diff --cached --name-only | paste -sd ' ' -)"
           if [ -n "${FILES}" ]; then
             git commit -m "Sync versions with upstream"
