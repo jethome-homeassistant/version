@@ -124,7 +124,8 @@ jobs:
       - name: Upload signature
         run: |
           #ssh-keyscan update.jethome.ru >"${HOME}/.ssh/known_hosts"
-          rsync "${{ matrix.path }}.sig" repo@repo.jethome.ru:/var/www/haversion.jethome.ru/
+          # cosign writes the bundle with mode 0600, which the web server cannot read
+          rsync --perms --chmod=F644 "${{ matrix.path }}.sig" repo@repo.jethome.ru:/var/www/haversion.jethome.ru/
 
 
   upload:
