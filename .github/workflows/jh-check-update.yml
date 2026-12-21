@@ -49,7 +49,8 @@ jobs:
     if: ${{ github.repository_owner == 'jethome-homeassistant' }}
     permissions:
       contents: write
-      actions: write
+    outputs:
+      files: ${{ steps.compare.outputs.files }}
     steps:
       - name: Checkout jethub version repository (master)
         uses: actions/checkout@v4
@@ -131,12 +132,20 @@ jobs:
           branch: master-jethub
           force_with_lease: false
 
-      # A push with GITHUB_TOKEN does not start jh-version.yml, a workflow dispatch does
-      - name: Sign and upload synced files
-        if: ${{ steps.compare.outputs.files != '' }}
+  # A push with GITHUB_TOKEN does not start jh-version.yml, a workflow dispatch does.
+  # A separate job: a re-run of it after a failed dispatch keeps the file list of the pushed sync.
+  publish:
+    name: Sign and upload synced files
+    needs: ["updatever"]
+    runs-on: ${{ vars.RUNNER }}
+    if: ${{ needs.updatever.outputs.files != '' }}
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch jh-version.yml
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          FILES: ${{ steps.compare.outputs.files }}
+          FILES: ${{ needs.updatever.outputs.files }}
         with:
           script: |
             await github.rest.actions.createWorkflowDispatch({
