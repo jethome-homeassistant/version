@@ -47,6 +47,9 @@ jobs:
     needs: ["prepare"]
     runs-on: ${{ vars.RUNNER }}
     if: ${{ github.repository_owner == 'jethome-homeassistant' }}
+    permissions:
+      contents: write
+      actions: write
     steps:
       - name: Checkout jethub version repository (master)
         uses: actions/checkout@v4
@@ -78,6 +81,7 @@ jobs:
           ref: master
 
       - name: Compare
+        id: compare
         run: |
           cd version
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -100,7 +104,11 @@ jobs:
               git add $channel.json
             fi
           done;
-          git commit -m "Sync versions with upstream" || true
+          FILES="$(git diff --cached --name-only | paste -sd ' ' -)"
+          if [ -n "${FILES}" ]; then
+            git commit -m "Sync versions with upstream"
+          fi
+          echo "files=${FILES}" >> "${GITHUB_OUTPUT}"
           cd ..
 
 
@@ -112,3 +120,19 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           branch: master-jethub
           force_with_lease: false
+
+      # A push with GITHUB_TOKEN does not start jh-version.yml, a workflow dispatch does
+      - name: Sign and upload synced files
+        if: ${{ steps.compare.outputs.files != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          FILES: ${{ steps.compare.outputs.files }}
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'jh-version.yml',
+              ref: 'master-jethub',
+              inputs: { files: process.env.FILES },
+            })
